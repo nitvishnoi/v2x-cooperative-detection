@@ -182,7 +182,11 @@ one (2.60 on average). FINAL CAV point clouds are also much sparser in range
 (median 42k-65k points vs 129k-261k on DEV); the two RSU LiDARs match.
 `msig_compat/final_composition_dev.py` re-scores DEV with FINAL's node mix,
 and `msig_compat/pose_sensitivity.py` shows that moderate CAV pose errors
-cost more than dropping the CAVs.
+cost more than dropping the CAVs. `msig_compat/pose_realistic.py` measures
+realistic errors (every fourth DEV frame): Gaussian noise of 0.2 m / 0.2° costs
+1.70 pp, less than dropping the CAVs (3.11 pp), but 0.4 m / 0.4° costs 5.86 pp;
+pose-timestamp offsets of 50/100/200 ms cost 0.58/1.21/1.98 pp, and a CAV
+message that is 100 ms (200 ms) old costs 2.91 pp (6.47 pp).
 
 Post-processor `score_threshold` is 0.2. A lower threshold (0.05) was tried:
 VOC-style AP integrates the full precision-recall curve, so in theory any

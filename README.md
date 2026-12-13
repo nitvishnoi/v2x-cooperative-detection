@@ -2,7 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24027618.svg)](https://doi.org/10.5281/zenodo.24027618)
 
-Archived on Zenodo: version 1.0.0 is [10.5281/zenodo.24027619](https://doi.org/10.5281/zenodo.24027619) (commit `c1d5257`, tag `v1.0.0`); [10.5281/zenodo.24027618](https://doi.org/10.5281/zenodo.24027618) always resolves to the latest version. Citation details are in [`CITATION.cff`](CITATION.cff).
+Archived on Zenodo: version 1.0.0 is [10.5281/zenodo.24027619](https://doi.org/10.5281/zenodo.24027619) (commit `c1d5257`, tag `v1.0.0`); version 1.1.0 (tag `v1.1.0`) adds `msig_compat/pose_realistic.py`, the realistic pose-noise and timing analysis, and changes nothing else; [10.5281/zenodo.24027618](https://doi.org/10.5281/zenodo.24027618) always resolves to the latest version. Citation details are in [`CITATION.cff`](CITATION.cff).
 
 V2X cooperative 3D object detection (car, bike, pedestrian) on the [Mixed
 Signals dataset](https://huggingface.co/datasets/sberrio/Mixed-Signals-V2X),
@@ -197,6 +197,7 @@ All use the same weights and ground truth as the reference:
 | Script | What it measures |
 |---|---|
 | `msig_compat/pose_sensitivity.py` | mAP when every CAV's pose is shifted (0.5/1/2 m) or rotated (1/2/5°), inverted, or the CAVs are removed |
+| `msig_compat/pose_realistic.py` | mAP under realistic CAV errors: Gaussian pose noise (0.2/0.4/0.6 m and °), pose-timestamp offsets (50/100/200 ms, odometry interpolated), stale CAV messages (1-2 frames, 100/200 ms), and CAVs removed; each configuration has its own random stream |
 | `msig_compat/score_calibration.py` | precision per confidence band and expected calibration error; run it on a copy of `final_model/` with `score_threshold` 0.05 |
 | `msig_compat/final_composition_dev.py` | DEV mAP when each frame keeps only as many CAVs as FINAL frames have (70.6% of FINAL frames have no CAV in range, against none on DEV) |
 
