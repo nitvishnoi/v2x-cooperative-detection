@@ -1,0 +1,18 @@
+MSigIntermediateFusion | load gt infos
+MSigIntermediateFusion | building pre- & post-processor for training:=False
+WARNING | @VoxelPostprocessorMulti, feature_stride is set to the default value of 2
+INFO | @ att_bev_backbone, self.use_freezed_rsu_downsampled_feat_maps: False
+resuming by loading epoch 55
+loaded weights for 142 / 142
+
+
+  0%|          | 1/1791 [00:01<36:02,  1.21s/it]
+
+Evaluated 1791 frames with corrected BEV IoU
+Frames with zero ground-truth boxes (all predictions there count as FP): 0
+
+       car | AP@0.3 0.8731 | AP@0.5 0.8554 | AP@0.7 0.5479
+      bike | AP@0.3 0.8570 | AP@0.5 0.8470 | AP@0.7 0.7068
+pedestrian | AP@0.3 0.6406 | AP@0.5 0.4093 | AP@0.7 0.0407
+
+Competition mAP = mean(Vehicle AP@0.5, Bike AP@0.5, Pedestrian AP@0.3) = 0.7810

@@ -2,7 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24027618.svg)](https://doi.org/10.5281/zenodo.24027618)
 
-Archived on Zenodo: version 1.0.0 is [10.5281/zenodo.24027619](https://doi.org/10.5281/zenodo.24027619) (commit `c1d5257`, tag `v1.0.0`); version 1.1.0 (tag `v1.1.0`) adds `msig_compat/pose_realistic.py`, the realistic pose-noise and timing analysis, and changes nothing else; [10.5281/zenodo.24027618](https://doi.org/10.5281/zenodo.24027618) always resolves to the latest version. Citation details are in [`CITATION.cff`](CITATION.cff).
+Archived on Zenodo: version 1.0.0 is [10.5281/zenodo.24027619](https://doi.org/10.5281/zenodo.24027619) (commit `c1d5257`, tag `v1.0.0`); version 1.1.0 (tag `v1.1.0`) adds `msig_compat/pose_realistic.py`, the realistic pose-noise and timing analysis, and changes nothing else; version 1.2.0 (tag `v1.2.0`) adds the sealed held-out experiments, the scorer-behaviour and point-density analyses, and four retrained checkpoints (see [Sealed held-out experiments](#sealed-held-out-experiments)); [10.5281/zenodo.24027618](https://doi.org/10.5281/zenodo.24027618) always resolves to the latest version. Citation details are in [`CITATION.cff`](CITATION.cff).
 
 V2X cooperative 3D object detection (car, bike, pedestrian) on the [Mixed
 Signals dataset](https://huggingface.co/datasets/sberrio/Mixed-Signals-V2X),
@@ -200,9 +200,61 @@ All use the same weights and ground truth as the reference:
 | `msig_compat/pose_realistic.py` | mAP under realistic CAV errors: Gaussian pose noise (0.2/0.4/0.6 m and °), pose-timestamp offsets (50/100/200 ms, odometry interpolated), stale CAV messages (1-2 frames, 100/200 ms), and CAVs removed; each configuration has its own random stream |
 | `msig_compat/score_calibration.py` | precision per confidence band and expected calibration error; run it on a copy of `final_model/` with `score_threshold` 0.05 |
 | `msig_compat/final_composition_dev.py` | DEV mAP when each frame keeps only as many CAVs as FINAL frames have (70.6% of FINAL frames have no CAV in range, against none on DEV) |
+| `msig_compat/final_density_dev.py` | DEV mAP when each CAV's point cloud is subsampled to its FINAL median density, alone and with the FINAL node composition, scored with global and with per-frame ranking |
+| `msig_compat/threshold_scorer_dev.py` | the threshold change (0.20 → 0.05) scored under candidate scorer behaviours: global ranking, per-frame ranking (starter-kit default), per-frame caps of 20/50/100 detections, fixed-operating-point F1 |
 
 `msig_compat/bootstrap_utils.py` holds the per-frame records and the block
 bootstrap they share.
+
+### Sealed held-out experiments
+
+Added in version 1.2.0 for the paper revision. The reference checkpoint was
+trained on every labeled sequence except DEV, so it cannot be tested on unseen
+labeled data. Sequences 1, 2, 3, 28, 29 and 30 are therefore held out as a
+sealed set, and new models are trained on the remaining 17 sequences:
+
+- three baselines (seeds 1, 2, 3) with the reference recipe, to measure how
+  much accuracy varies between training runs alone;
+- one model with connected-vehicle pose-perturbation augmentation (seed 1;
+  in half of the training frames every CAV pose gets x, y ~ N(0, 0.25 m) and
+  yaw ~ N(0, 0.5°)), which differs from the baselines only in that augmentation.
+
+All use 55 epochs and the final epoch, with no checkpoint selection. The
+checkpoints are in `Mixed-Signals-Dataset/opencood/logs/sealed_*`, and the
+evaluator output is in `logs/review2/`.
+
+```bash
+# train (from the repository root): variant and seed
+msig_compat/train_sealed.sh baseline 1        # also: baseline 2, baseline 3, posenoise 1
+
+# DEV accuracy of one model
+.venv/bin/python msig_compat/eval_correct_bev_iou.py \
+    --model_dir Mixed-Signals-Dataset/opencood/logs/sealed_baseline_seed1
+
+# sealed set: all models, nominal and perturbed CAV poses, paired CIs
+L=Mixed-Signals-Dataset/opencood/logs
+MSIG_TEST_SEQUENCES=1,2,3,28,29,30 MSIG_TEST_GT=train \
+    .venv/bin/python msig_compat/sealed_eval.py --ref posenoise --stride 2 --block 15 \
+    --models posenoise=$L/sealed_posenoise_seed1 baseline_s1=$L/sealed_baseline_seed1 \
+             baseline_s2=$L/sealed_baseline_seed2 baseline_s3=$L/sealed_baseline_seed3
+```
+
+`MSIG_EXCLUDE_SEQUENCES` removes sequences from training, `MSIG_TEST_SEQUENCES`
+and `MSIG_TEST_GT=train` evaluate on labeled training sequences instead of
+DEV, `MSIG_SEED` fixes the Python, NumPy and PyTorch seeds, and
+`MSIG_NO_GRAD_CLIP=1` reproduces the reference run's gradient handling.
+
+| mAP (%) | Baseline s1 | s2 | s3 | Pose-perturbation |
+|---|---|---|---|---|
+| DEV, nominal | 70.81 | 76.28 | 78.10 | 76.24 |
+| Sealed, nominal | 68.63 | 71.81 | 74.01 | 72.25 |
+| Sealed, CAV translation error 1 m | 45.74 | 59.54 | 58.07 | 68.36 |
+| Sealed, CAV yaw error 2° | 60.39 | 66.99 | 68.54 | 69.86 |
+| Sealed, CAVs removed | 64.25 | 67.67 | 70.55 | 72.15 |
+
+Sealed rows use every second frame (894 frames). The baselines vary by up to
+7.3 pp on DEV, so the pose-perturbation model's nominal score is within run-to-run
+variation; its smaller loss under pose errors is not.
 
 Retraining note: `opencood/tools/train.py` now clips gradients after
 `backward()`; the released epoch-55 checkpoint was trained when the clip ran

@@ -210,8 +210,11 @@ def main():
             if not opt.half:
                 final_loss.backward()
                 # clip must run after backward - gradients don't exist yet
-                # before it, so clipping here used to be a no-op
-                clip_grad_norm_(model.parameters(), 10.0)
+                # before it, so clipping here used to be a no-op.
+                # MSIG_NO_GRAD_CLIP=1 reproduces that original behaviour
+                # (how the released epoch-55 checkpoint was trained).
+                if not os.environ.get('MSIG_NO_GRAD_CLIP'):
+                    clip_grad_norm_(model.parameters(), 10.0)
                 optimizer.step()
             else:
                 scaler.scale(final_loss).backward()

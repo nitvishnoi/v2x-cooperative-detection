@@ -18,5 +18,18 @@ apply_all_patches()  # must happen BEFORE opencood.tools.train builds any datase
 
 from opencood.tools.train import main
 
+# MSIG_SEED=<int> fixes the Python, NumPy and PyTorch random seeds (data
+# order, augmentation, initialisation); GPU kernels stay nondeterministic.
+if os.environ.get('MSIG_SEED'):
+    import random
+    import numpy as np
+    import torch
+    _seed = int(os.environ['MSIG_SEED'])
+    random.seed(_seed)
+    np.random.seed(_seed)
+    torch.manual_seed(_seed)
+    torch.cuda.manual_seed_all(_seed)
+    print(f'INFO | MSIG_SEED={_seed}')
+
 if __name__ == '__main__':
     main()

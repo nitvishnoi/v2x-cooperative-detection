@@ -41,6 +41,20 @@ class MSigIntermediateFusion(MSigBaseDataset):
             {'random_node_dropout', 'random_agent_dropout'} & set(augment_names))
         self._node_dropout_p = float(params.get('node_dropout_p', params.get('agent_dropout_p', 0.7)))
 
+        # CAV pose noise (train only): with probability `pose_noise_p` per
+        # sample, every CAV's pose in the ego frame gets a Gaussian horizontal
+        # shift (std `pose_noise_trans_std` m per axis) and a yaw error about
+        # the CAV's own origin (std `pose_noise_yaw_std` deg); RSU nodes are
+        # untouched and the labels stay in the ego frame. Inference-time
+        # sweeps (msig_compat/pose_sensitivity.py) showed moderate CAV pose
+        # error costs more than dropping the CAVs, so this teaches the fusion
+        # to tolerate misaligned CAV features. Configure via
+        # `data_augment: [{NAME: random_cav_pose_noise}]`.
+        self._augment_pose_noise = 'random_cav_pose_noise' in augment_names
+        self._pose_noise_p = float(params.get('pose_noise_p', 0.5))
+        self._pose_noise_trans_std = float(params.get('pose_noise_trans_std', 0.25))
+        self._pose_noise_yaw_std = float(params.get('pose_noise_yaw_std', 0.5))
+
         # Diagnostic-only, off by default: force every sample down to just
         # the RSU pair regardless of train/eval mode, to directly measure
         # accuracy in the no-CAV case (set externally by eval scripts, not
@@ -118,6 +132,23 @@ class MSigIntermediateFusion(MSigBaseDataset):
         # kept can never drop below 2.
         return kept
 
+    def _sample_pose_noise(self, dict_agents_pts_poses: Dict) -> Dict:
+        if not self.is_train or not self._augment_pose_noise or np.random.random() >= self._pose_noise_p:
+            return dict_agents_pts_poses
+        out = {}
+        for node_name, node_data in dict_agents_pts_poses.items():
+            if node_name in self.name_rsu:
+                out[node_name] = node_data
+                continue
+            T = np.array(node_data['ego_se3_agent'], dtype=np.float64)
+            a = np.deg2rad(np.random.normal(0.0, self._pose_noise_yaw_std))
+            rot = np.eye(4)
+            rot[:2, :2] = [[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]
+            shift = np.eye(4)
+            shift[:2, 3] = np.random.normal(0.0, self._pose_noise_trans_std, size=2)
+            out[node_name] = dict(node_data, ego_se3_agent=shift @ T @ rot)   # copy, don't mutate
+        return out
+
     def _sample_scene_augmentation(self) -> Optional[Dict[str, bool]]:
         """
         Decide the flip(s) to apply to this sample - same decision is used for
@@ -163,6 +194,7 @@ class MSigIntermediateFusion(MSigBaseDataset):
 
         dict_agents_pts_poses = self._get_all_pointclouds_in_1sample(seq_idx, idx_in_seq)
         dict_agents_pts_poses = self._sample_node_dropout(dict_agents_pts_poses)
+        dict_agents_pts_poses = self._sample_pose_noise(dict_agents_pts_poses)
         gt_info_dict = self.get_1sample_from_gt_infos(seq_idx, idx_in_seq)
         scene_aug = self._sample_scene_augmentation()
 

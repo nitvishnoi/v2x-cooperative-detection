@@ -29,6 +29,14 @@ from pathlib import Path
 import numpy as np
 
 _TEST_SEQUENCES = {31, 32, 33, 34, 35, 37}
+# Sequences kept out of training in addition to the test split (the sealed
+# held-out set: MSIG_EXCLUDE_SEQUENCES="1,2,3,28,29,30").
+_EXCLUDE_SEQUENCES = set()
+
+
+def _env_seqs(name):
+    v = os.environ.get(name)
+    return None if not v else tuple(int(x) for x in v.replace(' ', '').split(',') if x)
 
 
 def apply_explorer_patch() -> None:
@@ -43,7 +51,7 @@ def _filter_sequences_patched(self) -> None:
     module-level `_TEST_SEQUENCES` (set via `apply_test_sequences_patch`)
     instead of the hardcoded `self._test_sequences = {4, 5, 17, 21}`."""
     if self._flag_train:
-        kept_seqs = [s for s in self._available_seqs if s not in _TEST_SEQUENCES]
+        kept_seqs = [s for s in self._available_seqs if s not in _TEST_SEQUENCES and s not in _EXCLUDE_SEQUENCES]
     else:
         kept_seqs = [s for s in self._available_seqs if s in _TEST_SEQUENCES]
 
@@ -51,7 +59,8 @@ def _filter_sequences_patched(self) -> None:
 
     if self._flag_verbose:
         print(f"MSigBaseDataset[patched] | train: {self._flag_train} | "
-              f"avail seqs: {self._available_seqs} | test_sequences: {_TEST_SEQUENCES}")
+              f"avail seqs: {self._available_seqs} | test_sequences: {_TEST_SEQUENCES} | "
+              f"excluded: {_EXCLUDE_SEQUENCES}")
     return
 
 
@@ -93,13 +102,28 @@ def apply_data_path_patch() -> None:
         original = getattr(yaml_utils_mod, name)
 
         def wrapped(file, opt=None, _original=original):
-            return _remap_data_paths(_original(file, opt))
+            return _override_test_gt(_remap_data_paths(_original(file, opt)))
 
         setattr(yaml_utils_mod, name, wrapped)
     yaml_utils_mod._msig_paths_patched = True
 
 
+def _override_test_gt(params):
+    """MSIG_TEST_GT=train makes evaluation read train_gt_infos.pkl, which also
+    covers sequences that are excluded from training (the sealed set)."""
+    if os.environ.get('MSIG_TEST_GT') == 'train' and isinstance(params, dict):
+        for d in (params, params.get('dataset')):
+            if isinstance(d, dict) and isinstance(d.get('path_gt_infos'), dict):
+                d['path_gt_infos']['test'] = d['path_gt_infos']['train']
+    return params
+
+
 def apply_all_patches(test_sequences=(31, 32, 33, 34, 35, 37)) -> None:
+    """Environment overrides: MSIG_TEST_SEQUENCES (evaluation split),
+    MSIG_EXCLUDE_SEQUENCES (also kept out of training), MSIG_TEST_GT=train."""
+    global _EXCLUDE_SEQUENCES
+    test_sequences = _env_seqs('MSIG_TEST_SEQUENCES') or test_sequences
+    _EXCLUDE_SEQUENCES = set(_env_seqs('MSIG_EXCLUDE_SEQUENCES') or ())
     apply_explorer_patch()
     apply_test_sequences_patch(test_sequences)
     apply_data_path_patch()

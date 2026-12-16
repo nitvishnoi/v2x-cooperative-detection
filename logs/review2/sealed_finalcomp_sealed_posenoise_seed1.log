@@ -1,0 +1,13 @@
+MSigIntermediateFusion | load gt infos
+MSigIntermediateFusion | building pre- & post-processor for training:=False
+WARNING | @VoxelPostprocessorMulti, feature_stride is set to the default value of 2
+INFO | @ att_bev_backbone, self.use_freezed_rsu_downsampled_feat_maps: False
+resuming by loading epoch 55
+loaded weights for 142 / 142
+FINAL CAVs-in-range per frame: {0: '818 (70.6%)', 1: '306 (26.4%)', 2: '14 (1.2%)', 3: '20 (1.7%)'}
+
+
+DEV CAVs-in-range per frame: {1: '894 (50.0%)', 2: '152 (8.5%)', 3: '741 (41.5%)'}
+DEV after matching to FINAL: {0: '1242 (69.5%)', 1: '520 (29.1%)', 2: '11 (0.6%)', 3: '14 (0.8%)'}
+         fixed_gt | car@0.3 0.9458 | car@0.5 0.9089 | car@0.7 0.6138 | bike@0.3 0.6473 | bike@0.5 0.6381 | bike@0.7 0.3704 | ped@0.3 0.6212 | ped@0.5 0.3253 | ped@0.7 0.0120 | mAP 0.7227 [95% CI 0.7023, 0.7422]
+          kept_gt | car@0.3 0.9476 | car@0.5 0.9106 | car@0.7 0.6150 | bike@0.3 0.6473 | bike@0.5 0.6381 | bike@0.7 0.3704 | ped@0.3 0.6212 | ped@0.5 0.3253 | ped@0.7 0.0120 | mAP 0.7233 [95% CI 0.7029, 0.7428]
